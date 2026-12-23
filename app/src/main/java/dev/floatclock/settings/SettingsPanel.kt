@@ -61,6 +61,7 @@ fun SettingsPanel(
     onChange: (ClockSettings) -> Unit,
     actions: List<Pair<String, () -> Unit>>,
     modifier: Modifier = Modifier,
+    tips: List<String> = emptyList(),
 ) {
     Column(
         modifier
@@ -68,12 +69,26 @@ fun SettingsPanel(
             .width(372.dp)
             .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
             .background(Panel)
-            // Swallow taps, so that only a tap outside the panel closes it.
-            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }
+            // Being scrollable also keeps touches here from reaching the clock, where a tap closes this.
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        // First, so that nobody has to go looking for them.
+        actions.forEach { (label, action) ->
+            Label(
+                label,
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Track)
+                    .clickable(role = Role.Button, onClick = action)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+            )
+        }
+        tips.forEach { Detail(it) }
+        if (actions.isNotEmpty()) Spacer(Modifier.height(10.dp))
+
         Choice("Time", listOf("12-hour", "24-hour"), if (settings.use24Hour) 1 else 0) {
             onChange(settings.copy(use24Hour = it == 1))
         }
@@ -109,19 +124,6 @@ fun SettingsPanel(
                 onChange(settings.copy(restAfterMinutes = REST_MINUTES[it]))
             }
         }
-
-        if (actions.isNotEmpty()) Spacer(Modifier.height(10.dp))
-        actions.forEach { (label, action) ->
-            Label(
-                label,
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Track)
-                    .clickable(role = Role.Button, onClick = action)
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-            )
-        }
     }
 }
 
@@ -130,6 +132,10 @@ private val REST_MINUTES = listOf(1, 5, 15, 30)
 @Composable
 private fun Label(text: String, modifier: Modifier = Modifier, color: Color = Ink) =
     BasicText(text, modifier, TextStyle(color = color, fontSize = 16.sp, fontWeight = FontWeight.Medium))
+
+@Composable
+private fun Detail(text: String) =
+    BasicText(text, style = TextStyle(color = Quiet, fontSize = 13.sp, lineHeight = 17.sp))
 
 @Composable
 private fun Heading(text: String) =
@@ -146,7 +152,7 @@ private fun Toggle(title: String, detail: String, checked: Boolean, onChange: (B
     ) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Label(title)
-            BasicText(detail, style = TextStyle(color = Quiet, fontSize = 13.sp, lineHeight = 17.sp))
+            Detail(detail)
         }
         Box(
             Modifier.size(52.dp, 30.dp).clip(CircleShape).background(if (checked) Ink else Track),

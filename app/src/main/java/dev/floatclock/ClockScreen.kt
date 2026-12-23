@@ -51,12 +51,14 @@ import kotlinx.coroutines.flow.first
  *
  * @param setWindowBrightness sets `screenBrightness` on the hosting window, 0..1.
  * @param actions extra buttons for the settings panel.
+ * @param tips advice shown above those buttons.
  * @param onSwipeUp leaves the clock, or null if the host has its own way out.
  */
 @Composable
 fun ClockScreen(
     setWindowBrightness: (Float) -> Unit,
     actions: List<Pair<String, () -> Unit>>,
+    tips: List<String> = emptyList(),
     onSwipeUp: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -169,7 +171,7 @@ fun ClockScreen(
             enter = fadeIn() + slideInHorizontally { it / 3 },
             exit = fadeOut() + slideOutHorizontally { it / 3 },
         ) {
-            SettingsPanel(settings, store::save, actions)
+            SettingsPanel(settings, store::save, actions, tips = tips)
         }
     }
 }

@@ -17,6 +17,7 @@ class MainActivity : ComponentActivity() {
                     "Set as screen saver" to { startActivity(Intent(Settings.ACTION_DREAM_SETTINGS)) },
                     "Close" to ::finish,
                 ),
+                tips = SCREEN_SAVER_TIPS,
             )
         }
         window.prepareForClock()
@@ -27,3 +28,10 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) window.prepareForClock() // the bars return after a dialog or the shade
     }
 }
+
+/** The ways Android quietly keeps a screen saver from appearing. */
+private val SCREEN_SAVER_TIPS = listOf(
+    "It starts when the screen times out while charging. The power button skips it.",
+    "In the screen saver settings, set When to show to While charging, unless the phone stands upright.",
+    "Turn off Low light mode there, or Android shows its own clock in the dark.",
+)

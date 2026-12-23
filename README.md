@@ -11,10 +11,20 @@ No permissions, no network access, and no dependencies beyond Jetpack Compose.
 1. Install the APK: `adb install app-release.apk`, or open the file on the phone and allow the install.
 2. Open **Float Clock**, tap the clock, then **Set as screen saver**, and choose Float Clock.
    (Also under Settings > Display & touch > Screen saver.)
-3. On the same screen, set **When to start** to **While charging**.
+3. On the same screen, set **When to show** to **While charging**. With **While upright and charging**
+   it won't start if the phone is lying down.
+4. Still there, open **Low light mode** and turn off **Use Low Light mode**. Otherwise Android swaps
+   this clock for its own, or turns the screen off, whenever the room is dark.
 
-The screen saver starts when the screen would otherwise time out. To see it at once, use the
-preview button in the system's screen saver settings.
+**Preview** on that screen shows it at once. After that, leave the phone charging and let the screen
+time out.
+
+If the always-on display or lock screen appears instead:
+
+- The power button was pressed. It always skips the screen saver; only a timeout starts it.
+- Low light mode is still on, or Restrict to wireless charging is on and the phone is on a cable.
+- Bedtime mode or another mode is on. These can block screen savers.
+- Float Clock was open as an app. It keeps the screen on, so the screen never times out.
 
 Tap for settings. Swipe up, press the power button, or unplug the phone to leave.
 
