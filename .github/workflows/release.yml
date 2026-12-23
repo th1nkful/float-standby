@@ -1,0 +1,65 @@
+# Builds the signed APK and publishes it as a GitHub release when a version tag is pushed.
+# Needs the repository secret SIDELOAD_JKS_BASE64: the signing key, base64-encoded.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The signing certificate, so that a release always installs over the last one.
+      CERTIFICATE_SHA256: ca1db657d466aa1ed9fe08cd97340ac12717d20b9e7c1199f5c866b8ee673b5a
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag against versionName
+        run: |
+          version=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but versionName is $version"
+            exit 1
+          fi
+
+      - name: Restore the signing key
+        env:
+          SIDELOAD_JKS_BASE64: ${{ secrets.SIDELOAD_JKS_BASE64 }}
+        run: |
+          if [ -z "$SIDELOAD_JKS_BASE64" ]; then
+            echo "::error::The repository secret SIDELOAD_JKS_BASE64 isn't set"
+            exit 1
+          fi
+          printf '%s' "$SIDELOAD_JKS_BASE64" | base64 --decode --ignore-garbage > sideload.jks
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Install the Android SDK
+        run: |
+          sdkmanager=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          (yes || true) | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"
+
+      - name: Test and build
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease
+
+      - name: Check the signature
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk float-clock.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs float-clock.apk | tee certs.txt
+          grep -q "$CERTIFICATE_SHA256" certs.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" float-clock.apk --verify-tag --title "Float Clock ${GITHUB_REF_NAME#v}" --generate-notes

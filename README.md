@@ -29,6 +29,15 @@ Builds are signed with `sideload.jks` in the project root if it's there, and oth
 debug key. The key isn't in the repository. Android only installs an update signed with the same key
 as the installed copy, so to switch keys, uninstall the app first.
 
+## Releasing
+
+Raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, then push a matching tag:
+
+    git tag v1.1 && git push origin v1.1
+
+`.github/workflows/release.yml` tests, builds and signs the APK and publishes it as a release. It
+needs one repository secret, `SIDELOAD_JKS_BASE64`, holding the output of `base64 sideload.jks`.
+
 ## Where things are
 
 | File | Purpose |
