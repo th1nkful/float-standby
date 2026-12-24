@@ -43,7 +43,7 @@ class ClockDreamService : DreamService() {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        isInteractive = true // taps open the settings instead of ending the dream
+        isInteractive = true // taps reach the clock instead of ending the dream
         isFullscreen = true
         isScreenBright = true // stay awake; how bright is set on the window
         window.attributes = window.attributes.apply {

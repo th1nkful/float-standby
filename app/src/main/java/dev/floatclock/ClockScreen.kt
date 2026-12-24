@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import dev.floatclock.clock.Pose
 import dev.floatclock.clock.rememberMinute
 import dev.floatclock.display.Brightness
 import dev.floatclock.display.Sensors
+import dev.floatclock.settings.SettingsCog
 import dev.floatclock.settings.SettingsPanel
 import dev.floatclock.settings.SettingsStore
 import kotlinx.coroutines.delay
@@ -68,6 +70,7 @@ fun ClockScreen(
     val minute by rememberMinute()
 
     var panelOpen by remember { mutableStateOf(false) }
+    var cogShown by remember { mutableStateOf(false) }
     var resting by remember { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
 
@@ -76,6 +79,13 @@ fun ClockScreen(
         if (panelOpen) {
             delay(PANEL_TIMEOUT_MILLIS)
             panelOpen = false
+        }
+    }
+
+    LaunchedEffect(cogShown, touches) {
+        if (cogShown) {
+            delay(COG_TIMEOUT_MILLIS)
+            cogShown = false
         }
     }
 
@@ -143,8 +153,11 @@ fun ClockScreen(
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTapGestures {
-                        // A tap on a dark clock only wakes it.
-                        if (resting) resting = false else panelOpen = !panelOpen
+                        // A tap wakes the clock and offers the settings, but never covers the time. (Whether
+                        // it was dark can't be relied on here: the tap itself may have set off the sensors.)
+                        cogShown = resting || !panelOpen && !cogShown
+                        resting = false
+                        panelOpen = false
                     }
                 }
                 .pointerInput(onSwipeUp) {
@@ -165,6 +178,15 @@ fun ClockScreen(
                     breathing = settings.breathing && !resting,
                 )
             }
+        }
+        AnimatedVisibility(cogShown && !panelOpen, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
+            SettingsCog(
+                onClick = {
+                    cogShown = false
+                    panelOpen = true
+                },
+                Modifier.padding(12.dp),
+            )
         }
         AnimatedVisibility(
             panelOpen,
@@ -207,5 +229,6 @@ private fun LandscapeBox(
     }
 }
 
+private const val COG_TIMEOUT_MILLIS = 5_000L
 private const val PANEL_TIMEOUT_MILLIS = 45_000L
 private const val LIGHT_SETTLE_MILLIS = 1_500L

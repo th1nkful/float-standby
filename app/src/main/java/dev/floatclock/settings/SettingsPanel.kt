@@ -51,7 +51,7 @@ import dev.floatclock.clock.ClockPalette
 
 // Red on black throughout, so that opening the settings at night doesn't cost you your night vision.
 private val Ink = Color(0xFFD03A30)
-private val Quiet = Color(0xFF8A2A24)
+internal val Quiet = Color(0xFF8A2A24)
 private val Track = Color(0xFF331110)
 private val Panel = Color(0xFF0E0404)
 
