@@ -11,6 +11,27 @@ class Glyph(val width: Float, private val svg: String) {
     val path: Path by lazy(LazyThreadSafetyMode.NONE) {
         PathParser().parsePathString(svg).toPath().apply { fillType = PathFillType.EvenOdd }
     }
+
+    /** Points (x, y, x, y, ...) along the outer contour, which comes first and is all cubics. */
+    val outline: FloatArray by lazy(LazyThreadSafetyMode.NONE) {
+        val n = Regex("-?[0-9.]+").findAll(svg.substringBefore('Z')).map { it.value.toFloat() }.toList()
+        val points = mutableListOf(n[0], n[1])
+        for (i in 2 until n.size - 5 step 6) {
+            for (step in 1..CURVE_STEPS) {
+                val t = step / CURVE_STEPS.toFloat()
+                val u = 1 - t
+                for (axis in 0..1) {
+                    points += u * u * u * n[i - 2 + axis] + 3 * u * u * t * n[i + axis] +
+                        3 * u * t * t * n[i + 2 + axis] + t * t * t * n[i + 4 + axis]
+                }
+            }
+        }
+        points.toFloatArray()
+    }
+
+    private companion object {
+        const val CURVE_STEPS = 16
+    }
 }
 
 /**

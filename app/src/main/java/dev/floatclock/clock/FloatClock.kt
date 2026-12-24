@@ -3,6 +3,7 @@ package dev.floatclock.clock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -34,18 +37,23 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 private const val TRANSITION_MILLIS = 1100
 
+/** The sway is so slow that 15 or so frames a second look smooth, for a fraction of the work. */
+private const val BREATH_FRAME_MILLIS = 50L
+
 /**
  * The clock face. When [face] changes, digits that differ shrink away while their replacements
- * swell in, and everything eases into its new pose. Nothing is redrawn between changes.
+ * swell in, and everything eases into its new pose.
  *
  * @param drift how far the layout may wander from the centre, 0 to keep it still.
+ * @param breathing whether the digits sway gently in between. If not, nothing is redrawn then.
  */
 @Composable
 fun FloatClock(
@@ -53,6 +61,7 @@ fun FloatClock(
     palette: ClockPalette,
     modifier: Modifier = Modifier,
     drift: Float = 1f,
+    breathing: Boolean = false,
 ) {
     var from by remember { mutableStateOf(face) }
     var to by remember { mutableStateOf(face) }
@@ -67,11 +76,26 @@ fun FloatClock(
         }
     }
 
+    // How deeply, so that the switch doesn't make the digits jump.
+    val depth by animateFloatAsState(if (breathing) 1f else 0f, tween(2_000), label = "breath")
+    var seconds by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(breathing) {
+        val offset = seconds
+        var start = -1L
+        while (breathing) {
+            withFrameNanos {
+                if (start < 0) start = it
+                seconds = offset + (it - start) / 1e9f
+            }
+            delay(BREATH_FRAME_MILLIS)
+        }
+    }
+
     val discLayers = listOf(rememberGraphicsLayer(), rememberGraphicsLayer())
     val label = face.digits.let { d -> "${d[0] ?: ""}${d[1]}:${d[2]}${d[3]}" }
 
     Canvas(modifier.semantics { contentDescription = label }) {
-        drawFace(from, to, progress.value, palette, drift, discLayers)
+        drawFace(from, to, progress.value, palette, drift, Breath(seconds, depth), discLayers)
     }
 }
 
@@ -84,10 +108,11 @@ private fun DrawScope.drawFace(
     progress: Float,
     palette: ClockPalette,
     drift: Float,
+    breath: Breath,
     discLayers: List<GraphicsLayer>,
 ) {
     val moved = FastOutSlowInEasing.transform(progress)
-    val layout = layoutFace(from, to, moved)
+    val layout = layoutFace(from, to, moved, breath)
 
     val margin = size.width * 0.03f
     val unit = min(
@@ -105,8 +130,11 @@ private fun DrawScope.drawFace(
 
     // Slots in order; a slot holds two digits only while one is replacing the other.
     val slots = List(4) { slot ->
-        val tilt = lerp(from.pose.tilts[slot], to.pose.tilts[slot], moved)
-        val center = Offset(origin.x + layout.slotCenters[slot] * unit, origin.y)
+        val tilt = lerp(from.pose.tilts[slot], to.pose.tilts[slot], moved) + breath.sway(slot)
+        val center = Offset(
+            origin.x + layout.slotCenters[slot] * unit,
+            origin.y + breath.bob(slot) * unit,
+        )
         fun place(digit: Int?, scale: Float, alpha: Float): PlacedDigit? =
             if (digit == null || alpha <= 0f) null
             else PlacedDigit(DigitGlyphs[digit].placed(center, unit * scale, tilt), alpha)
@@ -130,7 +158,8 @@ private fun DrawScope.drawFace(
         }
     }
 
-    val colonTilt = lerp(from.pose.colonTilt, to.pose.colonTilt, moved) * PI.toFloat() / 180f
+    val colonDegrees = lerp(from.pose.colonTilt, to.pose.colonTilt, moved) + breath.sway(Breath.COLON)
+    val colonTilt = colonDegrees * PI.toFloat() / 180f
     discLayers.forEachIndexed { index, layer ->
         // Positions of the discs relative to the colon's pivot, above the middle of the face.
         val arm = (if (index == 0) -FaceMetrics.DISC_OFFSET else FaceMetrics.DISC_OFFSET) + FaceMetrics.COLON_PIVOT

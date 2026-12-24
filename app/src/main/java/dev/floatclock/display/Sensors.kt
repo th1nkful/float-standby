@@ -5,10 +5,11 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -45,8 +46,8 @@ class Sensors(context: Context) {
 
     private fun knock(): Flow<Unit> {
         val detector = KnockDetector()
-        // Five gentle samples a second, and only while the clock is resting.
-        return readings(Sensor.TYPE_ACCELEROMETER, SensorManager.SENSOR_DELAY_NORMAL)
+        // A knock is over within a few hundredths of a second, so look often: but only while resting.
+        return readings(Sensor.TYPE_ACCELEROMETER, KNOCK_SAMPLE_MICROS)
             .mapNotNull { Unit.takeIf { _ -> detector.onSample(it[0], it[1], it[2]) } }
     }
 
@@ -80,16 +81,17 @@ class Sensors(context: Context) {
             }
             manager.registerListener(listener, sensor, delay)
             awaitClose { manager.unregisterListener(listener) }
-        }.conflate()
+        }.buffer(64, BufferOverflow.DROP_OLDEST) // keep the brief readings: a wave, a knock
     }
 
     private companion object {
         const val NEAR_CM = 5f
+        const val KNOCK_SAMPLE_MICROS = 10_000 // 100 a second
     }
 }
 
 /** Spots a jolt against a slowly adapting estimate of gravity. */
-internal class KnockDetector(private val threshold: Float = 0.35f) {
+internal class KnockDetector(private val threshold: Float = 0.15f) {
     private var gravity: FloatArray? = null
 
     fun onSample(x: Float, y: Float, z: Float): Boolean {

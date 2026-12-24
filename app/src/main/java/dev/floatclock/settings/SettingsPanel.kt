@@ -113,6 +113,9 @@ fun SettingsPanel(
         }
 
         Heading("Screen")
+        Toggle("Breathing", "Sways the digits gently between minutes", settings.breathing) {
+            onChange(settings.copy(breathing = it))
+        }
         Toggle("Burn-in protection", "Shifts the clock slightly each minute", settings.burnInProtection) {
             onChange(settings.copy(burnInProtection = it))
         }

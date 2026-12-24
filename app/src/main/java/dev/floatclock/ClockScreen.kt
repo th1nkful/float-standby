@@ -162,6 +162,7 @@ fun ClockScreen(
                     palette,
                     Modifier.fillMaxSize().graphicsLayer { alpha = visibility },
                     drift = if (settings.burnInProtection) 1f else 0f,
+                    breathing = settings.breathing && !resting,
                 )
             }
         }

@@ -21,6 +21,7 @@ data class ClockSettings(
     val minBrightness: Float = 0f,
     val maxBrightness: Float = 0.5f,
     val burnInProtection: Boolean = true,
+    val breathing: Boolean = true,
     val motionToWake: Boolean = false,
     val restAfterMinutes: Int = 5,
 )
@@ -40,6 +41,7 @@ class SettingsStore(private val context: Context) {
             minBrightness = prefs.getFloat("minBrightness", d.minBrightness),
             maxBrightness = prefs.getFloat("maxBrightness", d.maxBrightness),
             burnInProtection = prefs.getBoolean("burnInProtection", d.burnInProtection),
+            breathing = prefs.getBoolean("breathing", d.breathing),
             motionToWake = prefs.getBoolean("motionToWake", d.motionToWake),
             restAfterMinutes = prefs.getInt("restAfterMinutes", d.restAfterMinutes),
         )
@@ -57,6 +59,7 @@ class SettingsStore(private val context: Context) {
         putFloat("minBrightness", settings.minBrightness)
         putFloat("maxBrightness", settings.maxBrightness)
         putBoolean("burnInProtection", settings.burnInProtection)
+        putBoolean("breathing", settings.breathing)
         putBoolean("motionToWake", settings.motionToWake)
         putInt("restAfterMinutes", settings.restAfterMinutes)
     }

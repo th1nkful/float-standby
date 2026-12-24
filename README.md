@@ -54,6 +54,7 @@ needs one repository secret, `SIDELOAD_JKS_BASE64`, holding the output of `base6
 | --- | --- |
 | `clock/DigitGlyphs.kt` | The ten digit outlines |
 | `clock/ClockLayout.kt` | Measured spacing and tilts, and the per-minute pose |
+| `clock/DigitContact.kt` | Keeps neighbouring digits touching |
 | `clock/ClockPalette.kt` | Colours, sampled from a Night Mode capture |
 | `clock/FloatClock.kt` | Drawing and transitions, with Compose previews of known captures |
 | `clock/ClockTime.kt` | The time: next-minute timer plus clock and timezone changes |
@@ -73,6 +74,13 @@ included. No capture shows the feet of the 7 and 8, so those are completed by ha
 colon is 4.5%, and each digit is tilted by a whole number of degrees, up to 5. The clock picks new
 tilts each minute.
 
+Those boxes aren't always enough: a 7 is hollow under its arm where a 0 bulges. Where the shapes
+themselves would overlap by less than 5%, the pair is moved closer.
+
+**Breathing.** Between minutes each digit sways by about a degree and bobs slightly, at its own pace,
+at about 15 frames a second. This is this app's own touch, not something measured from the original.
+It can be turned off, and then nothing is redrawn between minutes.
+
 **Brightness.** There are two separate controls. *Red intensity* changes the colour drawn. *Screen
 brightness* sets `WindowManager.LayoutParams.screenBrightness`, which drives the panel itself. It
 overrides adaptive brightness while the clock is showing and lapses when it leaves, so your own
@@ -86,4 +94,5 @@ example with rotation lock on, the clock turns itself, using one accelerometer r
 clock instead goes fully black at minimum brightness; on this OLED, black pixels are off. It wakes
 for a knock or movement of the table, a hand near the top of the screen, a light coming on, or a
 tap. It can't see someone move across the room: that would need the camera. The sensors run only
-while the clock is dark, and never if the setting is off.
+while the clock is dark, and never if the setting is off. The accelerometer is then read 100 times
+a second, as a knock is over too quickly for anything slower.

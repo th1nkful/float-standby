@@ -15,6 +15,9 @@ object FaceMetrics {
     /** Neighbouring digits overlap by this much, measured between their upright boxes. */
     const val OVERLAP = 102f
 
+    /** The least that neighbouring shapes overlap, whatever their tilts; as the 5 and 1 of 4:51. */
+    const val MIN_CONTACT = 50f
+
     /** Gap between the last hour digit and the first minute digit. */
     const val COLON_GAP = 45f
 
@@ -64,10 +67,46 @@ data class Pose(
     }
 }
 
+/**
+ * The clock's breathing: each digit sways and bobs a little about its pose, and the colon sways,
+ * each at a pace of its own so that the face never quite repeats itself.
+ */
+class Breath(private val seconds: Float, private val depth: Float) {
+    /** Degrees to add to the tilt of digit slot 0..3 or [COLON]. */
+    fun sway(part: Int) = SWAY_DEGREES * wave(SWAY_PERIODS[part], part * 2.4f)
+
+    /** Glyph units to move a digit down by. */
+    fun bob(slot: Int) = BOB * wave(BOB_PERIODS[slot], slot * 1.7f)
+
+    private fun wave(period: Float, phase: Float) =
+        if (depth == 0f) 0f else depth * sin(2 * PI.toFloat() * seconds / period + phase)
+
+    companion object {
+        const val COLON = 4
+        val Still = Breath(0f, 0f)
+
+        private const val SWAY_DEGREES = 1.2f
+        private const val BOB = 7f
+        private val SWAY_PERIODS = floatArrayOf(13f, 17f, 11f, 15f, 19f)
+        private val BOB_PERIODS = floatArrayOf(9f, 12f, 10f, 14f)
+    }
+}
+
 /** What the face shows: four slots (tens of hours may be empty) in a given pose. */
 data class Face(val digits: List<Int?>, val pose: Pose) {
     init {
         require(digits.size == 4 && pose.tilts.size == 4)
+    }
+
+    /** Extra closeness between each slot and the next. The colon joins the middle pair. */
+    internal fun tucks(breath: Breath) = FloatArray(4) { slot ->
+        if (slot == 1 || slot == 3) return@FloatArray 0f
+        val next = slot + 1
+        tuck(
+            digits[slot], pose.tilts[slot] + breath.sway(slot),
+            digits[next], pose.tilts[next] + breath.sway(next),
+            drop = breath.bob(next) - breath.bob(slot),
+        )
     }
 
     companion object {
@@ -82,11 +121,13 @@ data class Face(val digits: List<Int?>, val pose: Pose) {
 /** Horizontal placement, in glyph units with 0 at the centre of the face. */
 class FaceLayout(val slotCenters: FloatArray, val colonCenter: Float, val totalWidth: Float)
 
-/** Lays out the face [progress] (0..1) of the way from [from] to [to]. */
-fun layoutFace(from: Face, to: Face, progress: Float): FaceLayout {
+/** Lays out the face [progress] (0..1) of the way from [from] to [to], at a moment of its breathing. */
+fun layoutFace(from: Face, to: Face, progress: Float, breath: Breath = Breath.Still): FaceLayout {
+    val newTucks = to.tucks(breath)
+    val oldTucks = if (progress < 1f) from.tucks(breath) else newTucks
     // An advance is a digit's width less one overlap, so an empty slot takes no room at all.
     fun advance(digit: Int?) = digit?.let { DigitGlyphs[it].width - FaceMetrics.OVERLAP } ?: 0f
-    val advances = FloatArray(4) { lerp(advance(from.digits[it]), advance(to.digits[it]), progress) }
+    val advances = FloatArray(4) { lerp(advance(from.digits[it]) - oldTucks[it], advance(to.digits[it]) - newTucks[it], progress) }
     val colonExtra = FaceMetrics.COLON_GAP + FaceMetrics.OVERLAP
     val total = advances.sum() + colonExtra + FaceMetrics.OVERLAP
 
@@ -99,7 +140,8 @@ fun layoutFace(from: Face, to: Face, progress: Float): FaceLayout {
             colon = x + FaceMetrics.OVERLAP + FaceMetrics.COLON_GAP / 2
             x += colonExtra
         }
-        centers[slot] = x + (advances[slot] + FaceMetrics.OVERLAP) / 2
+        val tuck = lerp(oldTucks[slot], newTucks[slot], progress)
+        centers[slot] = x + (advances[slot] + tuck + FaceMetrics.OVERLAP) / 2
         x += advances[slot]
     }
     return FaceLayout(centers, colon, total)

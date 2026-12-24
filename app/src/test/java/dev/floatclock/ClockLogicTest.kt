@@ -1,9 +1,11 @@
 package dev.floatclock
 
+import dev.floatclock.clock.Breath
 import dev.floatclock.clock.Face
 import dev.floatclock.clock.Pose
 import dev.floatclock.clock.layoutFace
 import dev.floatclock.clock.millisToNextMinute
+import dev.floatclock.clock.tuck
 import dev.floatclock.display.Brightness
 import dev.floatclock.display.KnockDetector
 import dev.floatclock.settings.ClockSettings
@@ -52,6 +54,25 @@ class ClockLogicTest {
         assertEquals(l.totalWidth / 2, l.slotCenters[3] + w[3] / 2, 0.1f)
     }
 
+    @Test fun `neighbours are tucked in only when their shapes would not touch`() {
+        assertEquals(0f, tuck(5, 3f, 1, -4f), 2f) // the reference capture stays as it was
+        assertEquals(0f, tuck(null, 1f, 7, 1f), 0f)
+        assertTrue(tuck(0, 1f, 7, 1f) > 20f)
+        assertTrue(tuck(2, -5f, 4, 1f, drop = -14f) > tuck(2, -5f, 4, 1f))
+    }
+
+    @Test fun `breathing is gentle and smooth, and spacing follows it`() {
+        val face = Face.of(9, 7, false, Pose.forMinute(0))
+        var last = layoutFace(face, face, 1f, Breath(0f, 1f))
+        for (tick in 1..3000) {
+            val breath = Breath(tick / 15f, 1f)
+            assertTrue((0..4).all { kotlin.math.abs(breath.sway(it)) <= 1.21f })
+            val next = layoutFace(face, face, 1f, breath)
+            for (slot in 1..3) assertEquals(last.slotCenters[slot], next.slotCenters[slot], 2f)
+            last = next
+        }
+    }
+
     @Test fun `next minute`() {
         assertEquals(60_005L, millisToNextMinute(0))
         assertEquals(6L, millisToNextMinute(59_999))
@@ -69,6 +90,6 @@ class ClockLogicTest {
     @Test fun `knock detector ignores rest and drift but notices a jolt`() {
         val d = KnockDetector()
         repeat(50) { assertFalse(d.onSample(9.7f + it * 0.001f, 0.05f * (it % 2), 0.9f)) }
-        assertTrue(d.onSample(9.7f, 0.6f, 0.9f))
+        assertTrue(d.onSample(9.75f, 0.25f, 0.9f))
     }
 }
