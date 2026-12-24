@@ -105,7 +105,7 @@ fun SettingsPanel(
             Slider("In the dark", settings.minBrightness, {
                 onChange(settings.copy(minBrightness = it, maxBrightness = maxOf(it, settings.maxBrightness)))
             })
-            Slider("In a lit room", settings.maxBrightness, {
+            Slider("In daylight", settings.maxBrightness, {
                 onChange(settings.copy(maxBrightness = it, minBrightness = minOf(it, settings.minBrightness)))
             })
         } else {

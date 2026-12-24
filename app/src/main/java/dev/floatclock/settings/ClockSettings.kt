@@ -19,7 +19,7 @@ data class ClockSettings(
     val brightness: Float = 0.25f,
     val autoDim: Boolean = true,
     val minBrightness: Float = 0f,
-    val maxBrightness: Float = 0.5f,
+    val maxBrightness: Float = 0.85f,
     val burnInProtection: Boolean = true,
     val breathing: Boolean = true,
     val motionToWake: Boolean = false,
@@ -39,7 +39,8 @@ class SettingsStore(private val context: Context) {
             brightness = prefs.getFloat("brightness", d.brightness),
             autoDim = prefs.getBoolean("autoDim", d.autoDim),
             minBrightness = prefs.getFloat("minBrightness", d.minBrightness),
-            maxBrightness = prefs.getFloat("maxBrightness", d.maxBrightness),
+            // 0.5 was the default up to 1.1.1, too dim by day, and got saved along with other changes.
+            maxBrightness = prefs.getFloat("maxBrightness", d.maxBrightness).let { if (it == 0.5f) d.maxBrightness else it },
             burnInProtection = prefs.getBoolean("burnInProtection", d.burnInProtection),
             breathing = prefs.getBoolean("breathing", d.breathing),
             motionToWake = prefs.getBoolean("motionToWake", d.motionToWake),

@@ -45,7 +45,6 @@ import dev.floatclock.settings.SettingsCog
 import dev.floatclock.settings.SettingsPanel
 import dev.floatclock.settings.SettingsStore
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
 /**
@@ -107,12 +106,7 @@ fun ClockScreen(
     // Screen brightness: the panel's own light output, set through the window.
     val lux by produceState<Float?>(null, settings.autoDim, resting) {
         if (settings.autoDim && !resting) {
-            sensors.light().collectLatest {
-                if (Brightness.isNoticeable(value, it)) {
-                    if (value != null) delay(LIGHT_SETTLE_MILLIS) // sit out passing headlights
-                    value = it
-                }
-            }
+            Brightness.settled(sensors.light()).collect { value = it }
         }
     }
     val brightness = remember { Animatable(0f) }
@@ -231,4 +225,3 @@ private fun LandscapeBox(
 
 private const val COG_TIMEOUT_MILLIS = 5_000L
 private const val PANEL_TIMEOUT_MILLIS = 45_000L
-private const val LIGHT_SETTLE_MILLIS = 1_500L

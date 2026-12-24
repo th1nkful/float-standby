@@ -9,6 +9,12 @@ import dev.floatclock.clock.tuck
 import dev.floatclock.display.Brightness
 import dev.floatclock.display.KnockDetector
 import dev.floatclock.settings.ClockSettings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -85,6 +91,22 @@ class ClockLogicTest {
         assertEquals(0.6f, Brightness.target(s, 10_000f), 1e-4f)
         assertTrue(Brightness.target(s, 5f) in 0.2f..0.5f)
         assertEquals(0.25f, Brightness.target(s.copy(autoDim = false, brightness = 0.25f), 500f), 1e-4f)
+    }
+
+    @Test fun `brightness follows a sensor that never stops flickering`() = runBlocking {
+        val sunrise = flow {
+            emit(0f)
+            while (true) { emit(60f + (0..5).random()); delay(20) }
+        }
+        val adapted = withTimeoutOrNull(2_000) { Brightness.settled(sunrise, settleMillis = 200).first { it >= 60f } }
+        assertTrue("never adapted", adapted != null)
+    }
+
+    @Test fun `brightness sits out a passing flash, and settles on a lone reading`() = runBlocking {
+        val headlights = flow { emit(1f); delay(20); emit(200f); delay(60); emit(1f); delay(400) }
+        assertEquals(listOf(1f), Brightness.settled(headlights, settleMillis = 200).toList())
+        val lamp = flow { emit(1f); delay(20); emit(80f); delay(400) }
+        assertEquals(listOf(1f, 80f), Brightness.settled(lamp, settleMillis = 200).toList())
     }
 
     @Test fun `knock detector ignores rest and drift but notices a jolt`() {

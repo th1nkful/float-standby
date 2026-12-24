@@ -13,8 +13,8 @@ android {
         applicationId = "dev.floatclock"
         minSdk = 34 // The Pixel 8a shipped with Android 14.
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.1.1"
+        versionCode = 5
+        versionName = "1.1.2"
     }
 
     // Personal sideloading key: kept out of the repository, and needed only so that later builds

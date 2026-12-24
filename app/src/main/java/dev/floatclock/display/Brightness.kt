@@ -1,14 +1,19 @@
 package dev.floatclock.display
 
 import dev.floatclock.settings.ClockSettings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
 
 /** Pure rules that turn settings and room light into a brightness for the clock's window. */
 object Brightness {
-    /** At or above this many lux the clock is at its maximum: roughly a lamp-lit bedroom. */
-    private const val BRIGHT_ROOM_LUX = 150f
+    /** At or above this many lux the clock is at its maximum: roughly a room in daylight. */
+    private const val BRIGHT_ROOM_LUX = 400f
 
     /**
      * Converts a perceptual slider position to `WindowManager.LayoutParams.screenBrightness`, which
@@ -32,4 +37,22 @@ object Brightness {
     /** Whether a new reading differs enough from the last to act on; filters sensor flicker. */
     fun isNoticeable(previousLux: Float?, lux: Float): Boolean =
         previousLux == null || abs(roomLevel(lux) - roomLevel(previousLux)) >= 0.04f
+
+    /**
+     * The room light once it has settled, leaving out what passes, such as headlights. A real sensor
+     * flickers without end, so this looks again after a pause rather than waiting for it to be still.
+     */
+    fun settled(readings: Flow<Float>, settleMillis: Long = 1_500): Flow<Float> = flow {
+        var settled: Float? = null
+        var latest = 0f
+        readings.onEach { latest = it }.conflate().collect { lux ->
+            if (!isNoticeable(settled, lux)) return@collect
+            if (settled != null) delay(settleMillis)
+            val now = latest
+            if (isNoticeable(settled, now)) {
+                settled = now
+                emit(now)
+            }
+        }
+    }
 }
